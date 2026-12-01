@@ -83,8 +83,11 @@ if [ "$changelog" = yes ]; then
     echo "error: --since $since is not a commit" >&2; exit 1; }
   editor=$(git -C "$root" var GIT_EDITOR)
 
-  draft=$(mktemp "${TMPDIR:-/tmp}/CHANGELOG-$version.XXXXXX.md")
-  trap 'rm -f "$draft"' EXIT
+  # A temp directory, so the draft can end in .md (BSD mktemp only replaces
+  # trailing X's) and editors highlight it as Markdown.
+  draft_dir=$(mktemp -d "${TMPDIR:-/tmp}/set-version.XXXXXX")
+  trap 'rm -rf "$draft_dir"' EXIT
+  draft=$draft_dir/CHANGELOG-$version.md
   today=$(date -u +%F)
   commits=$(git -C "$root" log --no-merges --reverse --format='- %s' "$since..HEAD")
   ncommits=$(git -C "$root" rev-list --no-merges --count "$since..HEAD")
@@ -117,7 +120,7 @@ if [ "$changelog" = yes ]; then
       sh -c "$editor \"\$1\"" editor "$draft"
     fi
     # Drop comment lines and leading blank lines; $(...) drops trailing ones.
-    entry=$(sed -e '/^#\( \|$\)/d' "$draft" | sed -e '/./,$!d')
+    entry=$(sed -E -e '/^#( |$)/d' "$draft" | sed -e '/./,$!d')
     if [ -z "$(printf '%s' "$entry" | tr -d '[:space:]')" ]; then
       echo "Empty changelog entry; aborting. Nothing was written." >&2
       exit 1
