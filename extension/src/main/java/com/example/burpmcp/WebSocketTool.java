@@ -226,7 +226,9 @@ public class WebSocketTool implements McpTool {
                 // Generate connection ID
                 String connectionId = "ws-" + connectionCounter.incrementAndGet();
                 activeConnections.put(connectionId, webSocket);
-                messageHistory.put(connectionId, new ArrayList<>());
+                // Appended to from Burp's WebSocket callback thread (incoming) and from
+                // MCP worker threads (outgoing), so the list itself must be thread-safe.
+                messageHistory.put(connectionId, Collections.synchronizedList(new ArrayList<>()));
                 
                 // Register message handler to track messages
                 webSocket.registerMessageHandler(new ExtensionWebSocketMessageHandler() {
@@ -244,7 +246,11 @@ public class WebSocketTool implements McpTool {
                     
                     @Override
                     public void onClose() {
-                        // Handle close event if needed
+                        // Server-initiated close: release this connection's state so it
+                        // doesn't leak. remove(key, value) is a no-op if the close action
+                        // already released it.
+                        activeConnections.remove(connectionId, webSocket);
+                        messageHistory.remove(connectionId);
                     }
                 });
                 
@@ -389,6 +395,7 @@ public class WebSocketTool implements McpTool {
         
         String connectionId = arguments.get("connectionId").asText();
         ExtensionWebSocket webSocket = activeConnections.remove(connectionId);
+        messageHistory.remove(connectionId);
         
         if (webSocket == null) {
             return McpUtils.createErrorResponse("Connection not found: " + connectionId);
