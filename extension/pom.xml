@@ -28,6 +28,10 @@
     </scm>
 
     <properties>
+        <!-- build.date in version.properties: the day the jar is built, in UTC.
+             maven.build.timestamp is not filtered into resources directly, hence the alias. -->
+        <maven.build.timestamp.format>yyyy-MM-dd</maven.build.timestamp.format>
+        <build.date>${maven.build.timestamp}</build.date>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -68,6 +72,22 @@
     </dependencies>
 
     <build>
+        <resources>
+            <!-- Filtered so version.properties carries project.version and build.date into the jar (Version.java). -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+            </resource>
+            <!-- The repository's changelog, unfiltered, next to Version.class (Version.java reads it). -->
+            <resource>
+                <directory>${project.basedir}/..</directory>
+                <includes>
+                    <include>CHANGELOG.md</include>
+                </includes>
+                <targetPath>com/example/burpmcp</targetPath>
+                <filtering>false</filtering>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
