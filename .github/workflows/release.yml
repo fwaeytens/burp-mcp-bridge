@@ -1,8 +1,9 @@
 # Release build: pushing a tag v<version> (e.g. v2.10.0) checks that the
 # tag matches the version in extension/pom.xml, bridge/package.json and
-# bridge/package-lock.json (set all three with scripts/set-version.sh), runs the
-# unit and integration tests (ci.yml), and publishes a GitHub release for the
-# tag with one asset, burp-mcp-bridge-<version>.jar.
+# bridge/package-lock.json and that CHANGELOG.md has an entry for it (set the
+# versions and write the entry with scripts/set-version.sh), runs the unit and
+# integration tests (ci.yml), and publishes a GitHub release for the tag with
+# one asset, burp-mcp-bridge-<version>.jar, and the changelog entry as its notes.
 #
 # A release is one version-bump commit plus a tag; the maintainer owns the
 # version, and the tag push is the trigger. Tags matching v*-dev.* are left to
@@ -52,6 +53,10 @@ jobs:
               exit 1
             fi
           done
+          if ! grep -qF "## Version $tag_version - " CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## Version $tag_version - <name> (<date>)' entry; write it with scripts/set-version.sh"
+            exit 1
+          fi
           echo "version=$tag_version" >> "$GITHUB_OUTPUT"
 
   test:
@@ -94,11 +99,21 @@ jobs:
             echo "::error::the jar reports version '$built', expected '$VERSION'"
             exit 1
           fi
+          # This version's CHANGELOG.md entry, without its heading (the
+          # release title carries the version), up to the next entry.
+          awk -v h="## Version ${VERSION} - " '
+            index($0, h) == 1 { on = 1; next }
+            on && /^## / { exit }
+            on { print }
+          ' CHANGELOG.md > release-notes.md
+          test -s release-notes.md
           # A normal release (not a pre-release), marked latest, so GitHub's
-          # /releases/latest resolves to it.
+          # /releases/latest resolves to it. GitHub's generated notes (merged
+          # PRs, contributors) follow the changelog entry.
           gh release create "$TAG" "$jar" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --title "$TAG" \
+            --notes-file release-notes.md \
             --generate-notes \
             --latest
