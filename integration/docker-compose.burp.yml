@@ -9,7 +9,11 @@
 
 services:
   burp:
-    build: ./burp
+    build:
+      context: ./burp
+      args:
+        # Optional apt mirror for the image build (see burp/Dockerfile); CI sets it.
+        APT_MIRROR: ${APT_MIRROR:-}
     depends_on: [target]
     # 50% of this limit becomes the JVM heap (-XX:MaxRAMPercentage=50).
     mem_limit: 3g

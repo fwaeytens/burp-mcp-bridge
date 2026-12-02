@@ -12,7 +12,18 @@ FROM eclipse-temurin:21-jre-jammy
 # xdotool + x11-utils: drive/inspect the wizard. fonts: Swing needs real fonts.
 # scrot: screenshot the virtual display when the wizard does not get dismissed
 #   (docker compose exec burp scrot /tmp/s.png) — the only way to see why.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+#
+# APT_MIRROR (optional) replaces archive.ubuntu.com and security.ubuntu.com,
+# e.g. http://azure.archive.ubuntu.com/ubuntu in CI, where GitHub's runners
+# reach Azure's mirror more reliably than Canonical's. arm64 images use
+# ports.ubuntu.com, which it leaves alone. Retries cover brief network blips.
+ARG APT_MIRROR=
+RUN if [ -n "$APT_MIRROR" ]; then \
+      sed -i -e "s|http://archive.ubuntu.com/ubuntu|$APT_MIRROR|g" \
+             -e "s|http://security.ubuntu.com/ubuntu|$APT_MIRROR|g" /etc/apt/sources.list; \
+    fi \
+    && apt-get -o Acquire::Retries=5 update \
+    && apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
       xvfb \
       fluxbox \
       xdotool \

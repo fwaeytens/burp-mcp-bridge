@@ -27,11 +27,28 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
 
+      # Maven's local repository, shared by every job in ci.yml and release.yml.
+      # This job is its only writer: it runs `mvn verify`, so the saved cache
+      # holds every plugin the build uses (package-phase ones included); the
+      # other jobs only restore it. Partial restores via restore-keys let a pom
+      # change start from the previous cache rather than from Maven Central,
+      # which rate-limits GitHub's runners (HTTP 429). Bump v2 to start afresh.
+      - name: Cache the Maven repository
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-v2-${{ runner.os }}-${{ hashFiles('extension/pom.xml') }}
+          restore-keys: maven-v2-${{ runner.os }}-
+
+      # verify, not test: it also packages, so the cache saved above holds the
+      # packaging plugins the integration and release jobs need. help:evaluate
+      # caches the plugin release.yml's version check uses.
       - name: Java unit tests
         working-directory: extension
-        run: mvn -B test
+        run: |
+          mvn -B verify
+          mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout
 
       - uses: actions/setup-node@v7
         with:
@@ -63,7 +80,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+
+      # Restore only; the unit job in ci.yml writes this cache.
+      - name: Restore the Maven repository
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-v2-${{ runner.os }}-${{ hashFiles('extension/pom.xml') }}
+          restore-keys: maven-v2-${{ runner.os }}-
 
       - name: Build the extension jar
         working-directory: extension
@@ -117,4 +141,8 @@ jobs:
 
       - name: Integration tests
         working-directory: integration
+        env:
+          # Build the Burp image against Azure's Ubuntu mirror, which GitHub's
+          # runners reach more reliably than archive/security.ubuntu.com.
+          APT_MIRROR: http://azure.archive.ubuntu.com/ubuntu
         run: npm run test:integration

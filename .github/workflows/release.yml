@@ -32,7 +32,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+
+      # Restore only; the unit job in ci.yml writes this cache.
+      - name: Restore the Maven repository
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-v2-${{ runner.os }}-${{ hashFiles('extension/pom.xml') }}
+          restore-keys: maven-v2-${{ runner.os }}-
 
       - name: Compare versions
         id: check
@@ -77,7 +84,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+
+      # Restore only; the unit job in ci.yml writes this cache.
+      - name: Restore the Maven repository
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-v2-${{ runner.os }}-${{ hashFiles('extension/pom.xml') }}
+          restore-keys: maven-v2-${{ runner.os }}-
 
       # Tests already ran in the test job.
       - name: Build the extension jar
